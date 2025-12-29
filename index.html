@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hieroglyph Puzzle</title>
+
+<!-- Egyptian-style fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Alegreya+SC:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+    body {
+        font-family: 'Alegreya SC', serif;
+        max-width: 750px;
+        margin: 20px auto;
+        line-height: 1.4;
+
+        background: url('egyptian_parchment.jpg');
+        background-size: cover;
+        background-attachment: fixed;
+        background-position: center;
+
+        box-shadow: inset 0 0 200px rgba(0,0,0,0.4);
+        padding: 20px;
+        border-radius: 12px;
+    }
+
+    h2, h3 {
+        font-family: 'Cinzel Decorative', serif;
+        letter-spacing: 1px;
+        color: #3b2a14;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        background: rgba(255,255,255,0.6);
+        border-radius: 8px;
+        padding: 4px;
+    }
+
+    td {
+        padding: 4px;
+        vertical-align: top;
+    }
+
+    /* Wrapper ensures perfect alignment */
+    .glyph-wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+    }
+
+    td img {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        margin-bottom: 4px;
+    }
+
+    td input {
+        width: 34px;
+        height: 28px;
+        text-align: center;
+        font-size: 18px;
+        border-radius: 4px;
+        border: 1px solid #666;
+        font-family: 'Alegreya SC', serif;
+    }
+
+    #passphraseInput {
+        width: 380px;
+        max-width: 90%;
+        padding: 8px 10px;
+        font-size: 18px;
+        border: 2px solid #ccc;
+        border-radius: 6px;
+        background: rgba(255,255,255,0.85);
+        transition: all 0.25s ease;
+        font-family: 'Alegreya SC', serif;
+    }
+
+    #passphraseInput:focus {
+        border-color: #c9a44b;
+        box-shadow: 0 0 8px rgba(201, 164, 75, 0.6);
+        outline: none;
+    }
+
+    #resultImage {
+        display: none;
+        margin-top: 20px;
+        max-width: 100%;
+        opacity: 0;
+        transition: opacity 1.5s ease-in-out;
+    }
+
+    .check-btn {
+        margin-top: 20px;
+        padding: 10px 20px;
+        font-size: 16px;
+        border-radius: 6px;
+        border: none;
+        background: #c9a44b;
+        color: #fff;
+        cursor: pointer;
+        transition: background 0.3s;
+        font-family: 'Cinzel Decorative', serif;
+    }
+
+    .check-btn:hover {
+        background: #b08d3c;
+    }
+</style>
+</head>
+
+<body>
+
+<h2>Decode the Hieroglyphs</h2>
+<p>Enter the letter that each symbol represents. These are just for your reference.</p>
+
+<table id="glyphTable"></table>
+
+<h3>Final Passphrase (ALL UPPER CASE)</h3>
+<input type="text" id="passphraseInput" placeholder="Enter passphrase">
+
+<br>
+<button class="check-btn" onclick="checkPuzzle()">Submit</button>
+
+<img id="resultImage" alt="Puzzle Solved!">
+
+<script>
+// ----------------------------
+// CONFIGURATION
+// ----------------------------
+
+const glyphs = [
+    "glyphs/eglyph106.jpg","glyphs/eglyph111.jpg","glyphs/eglyph152.jpg",
+    "glyphs/eglyph160.jpg","glyphs/eglyph163.jpg","glyphs/eglyph212.jpg",
+    "glyphs/eglyph218.jpg","glyphs/eglyph227.jpg","glyphs/eglyph276.jpg",
+    "glyphs/eglyph321.jpg","glyphs/eglyph430.jpg","glyphs/eglyph445.jpg",
+    "glyphs/eglyph447.jpg","glyphs/eglyph459.jpg","glyphs/eglyph547.jpg",
+    "glyphs/eglyph577.jpg","glyphs/eglyph635.jpg","glyphs/eglyph640.jpg",
+    "glyphs/eglyph655.jpg","glyphs/eglyph707.jpg","glyphs/eglyph710.jpg",
+    "glyphs/eglyph741.jpg","glyphs/eglyph762.jpg","glyphs/eglyph817.jpg",
+    "glyphs/eglyph873.jpg","glyphs/eglyph952.jpg"
+];
+
+const correctPassphraseHash =
+    "e880ccf47588e486e869a570362c0ef6786e505afbde2efe249311aebf0e656c";
+
+const imagePool = [
+    "alpha.png","beta.png","gamma.png","delta.png","omega.png",
+    "sunset.jpg","temple.png","artifact.png","scroll.png",
+    "mystery.jpg","clue.png","secret.png","unused1.png",
+    "unused2.png","unused3.png","unused4.png","unused5.png",
+    "unused6.png","unused7.png","unused8.png","unused9.png",
+    "unused10.png",
+    "final_image.jpg"
+];
+
+const realIndex = imagePool.indexOf("final_image.jpg");
+
+// ----------------------------
+// BUILD TABLE
+// ----------------------------
+const table = document.getElementById("glyphTable");
+let row;
+
+glyphs.forEach((symbol, index) => {
+    if (index % 7 === 0) {
+        row = document.createElement("tr");
+        table.appendChild(row);
+    }
+
+    const cell = document.createElement("td");
+    cell.innerHTML = `
+        <div class="glyph-wrapper">
+            <img src="${symbol}">
+            <input type="text" id="glyph_${index}" maxlength="1">
+        </div>
+    `;
+    row.appendChild(cell);
+});
+
+// ----------------------------
+// LOCAL STORAGE
+// ----------------------------
+function loadSaved() {
+    glyphs.forEach((_, i) => {
+        const saved = localStorage.getItem("glyph_" + i);
+        if (saved) document.getElementById("glyph_" + i).value = saved;
+    });
+
+    const savedPass = localStorage.getItem("passphrase");
+    if (savedPass) document.getElementById("passphraseInput").value = savedPass;
+}
+
+glyphs.forEach((_, i) => {
+    document.getElementById("glyph_" + i).addEventListener("input", e => {
+        localStorage.setItem("glyph_" + i, e.target.value.toUpperCase());
+    });
+});
+
+document.getElementById("passphraseInput").addEventListener("input", e => {
+    localStorage.setItem("passphrase", e.target.value);
+});
+
+loadSaved();
+
+// ----------------------------
+// SHA-256
+// ----------------------------
+async function sha256(message) {
+    const msgBuffer = new TextEncoder().encode(message);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ----------------------------
+// CHECK PUZZLE
+// ----------------------------
+async function checkPuzzle() {
+    const userPass = document.getElementById("passphraseInput").value.trim().toUpperCase();
+    const userHash = await sha256(userPass);
+
+    if (userHash !== correctPassphraseHash) {
+        alert("Incorrect passphrase.");
+        return;
+    }
+
+    const finalImage = imagePool[realIndex];
+    const img = document.getElementById("resultImage");
+    img.src = finalImage;
+
+    img.style.display = "block";
+    setTimeout(() => { img.style.opacity = 1; }, 50);
+
+    alert("Correct! Puzzle solved.");
+}
+</script>
+
+</body>
+</html>
